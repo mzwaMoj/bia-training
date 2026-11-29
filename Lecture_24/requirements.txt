@@ -1,0 +1,9 @@
+# Tested with Python 3.12.10. Use an existing local Jupyter frontend.
+# From this folder: python -m pip install -r S18_requirements.txt
+numpy
+scipy
+pandas
+scikit-learn
+ipykernel
+matplotlib
+seaborn
