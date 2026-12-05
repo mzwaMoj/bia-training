@@ -1,0 +1,12 @@
+# Tested with CPython 3.12.10 on 64-bit Windows and a local Jupyter frontend.
+# Install before class with the Python interpreter that will run the kernel.
+numpy==2.1.3
+scipy==1.14.1
+pandas==2.3.3
+scikit-learn==1.7.2
+matplotlib==3.10.7
+ipykernel==7.4.0
+ipython==9.7.0
+shap==0.49.1
+numba==0.61.2
+llvmlite==0.44.0

@@ -1,0 +1,10 @@
+# Python 3.12.10 with an existing local Jupyter frontend.
+# Before class, use the Python environment selected by your Jupyter kernel:
+# python -m pip install -r S20_requirements.txt
+numpy
+scipy
+pandas
+scikit-learn
+ipykernel
+matplotlib
+seaborn
