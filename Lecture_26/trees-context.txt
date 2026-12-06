@@ -1,0 +1,168 @@
+Yes, **maximum depth influences how many nodes and leaves a decision tree can have**, but it is not the only parameter that controls the tree's size.
+
+Think of these parameters as rules that control how large or complex the tree is allowed to become.
+
+Let's go through the important ones, using simple examples.
+
+## **1. Decision tree parameters**
+
+These are the parameters covered in your presentation, plus two additional ones it mentions.
+
+| Parameter           | What it controls                         | Simple explanation                                                   |
+| ------------------- | ---------------------------------------- | -------------------------------------------------------------------- |
+| `max_depth`         | Maximum depth of the tree                | How many levels of questions the tree can ask.                       |
+| `min_samples_leaf`  | Minimum records per leaf                 | A leaf must contain at least a specified number of training records. |
+| `ccp_alpha`         | Pruning strength                         | Removes weak branches after the tree has grown.                      |
+| `max_leaf_nodes`    | Maximum number of leaves                 | Limits how many final prediction groups the tree can create.         |
+| `min_samples_split` | Minimum records required to split a node | A node needs enough training records before it can be split further. |
+
+Let's understand each one.
+
+## **2.&#x20;**`max_depth`**: How deep can the tree grow?**
+
+Imagine setting:
+
+```
+DecisionTreeClassifier(max_depth=3)
+```
+
+This means the tree can have a maximum depth of 3.
+
+## **Maximum depth = 3**
+
+Depth 0
+
+**Root question**
+
+Depth 1
+
+Question A
+
+Question C
+
+Depth 2
+
+Depth 1
+
+Question B
+
+Question D
+
+Depth 2
+
+Illustration only. Actual branches may stop earlier, and the tree can have further splits up to its depth limit.
+
+The deeper the tree, the more complex its rules can become.
+
+- Small depth: simpler tree, fewer opportunities to memorise training data.
+- Large depth: more complex tree, greater risk of overfitting.
+
+**Important:** Maximum depth does not specify the exact number of nodes. It only limits how deep a path can go.
+
+## **3.&#x20;**`min_samples_leaf`**: How many records must a leaf contain?**
+
+Imagine setting:
+
+```
+DecisionTreeClassifier(min_samples_leaf=10)
+```
+
+This means every leaf must contain at least 10 training records.
+
+For example:
+
+- Leaf A has 100 customers: allowed.
+- Leaf B has 25 customers: allowed.
+- Leaf C has 3 customers: not allowed.
+
+Why is this useful?
+
+Imagine a tree creates a leaf containing just one customer who defaulted.
+
+It might predict 100% default probability for anyone reaching that leaf.
+
+But that conclusion is based on only one historical customer!
+
+Requiring at least 10 records encourages the tree to create more reliable groups.
+
+## **4.&#x20;**`ccp_alpha`**: How aggressively should we prune the tree?**
+
+Imagine the tree has already grown and contains many branches.
+
+Some branches might add very little predictive value.
+
+`ccp_alpha` controls how aggressively the tree removes these branches.
+
+```
+DecisionTreeClassifier(ccp_alpha=0.01)
+```
+
+Think of it this way:
+
+- Lower `ccp_alpha`: Less pruning; more branches remain.
+- Higher `ccp_alpha`: More pruning; more branches are removed.
+
+This is called cost-complexity pruning.
+
+Unlike `max_depth`, which limits growth while the tree is being built, `ccp_alpha` can trim the tree after it has grown.
+
+## **5.&#x20;**`max_leaf_nodes`**: How many final groups can the tree create?**
+
+Imagine setting:
+
+```
+DecisionTreeClassifier(max_leaf_nodes=8)
+```
+
+This means the tree cannot have more than 8 leaf nodes.
+
+Remember, each leaf represents a final group of customers and stores the class distribution used for prediction.
+
+This parameter directly limits the number of final prediction groups.
+
+## **6.&#x20;**`min_samples_split`**: When is a node allowed to split?**
+
+Imagine setting:
+
+```
+DecisionTreeClassifier(min_samples_split=20)
+```
+
+This means a node needs at least 20 training records before the tree is allowed to split it.
+
+For example:
+
+- Node has 100 records: it can be considered for splitting.
+- Node has 15 records: it cannot be split further.
+
+This prevents the tree from continuing to create very small groups.
+
+## **7. Putting everything together in Python**
+
+Here is an example configuration:
+
+```
+from sklearn.tree import DecisionTreeClassifiermodel = DecisionTreeClassifier(    criterion="gini",    max_depth=3,    min_samples_split=20,    min_samples_leaf=10,    max_leaf_nodes=8,    ccp_alpha=0.01,    random_state=42)model.fit(X_train, y_train)
+```
+
+Each parameter controls a different aspect of the tree's complexity.
+
+**One important point:** These settings do not guarantee that the tree will use all available depth or create the maximum number of leaves. The tree can stop earlier if no useful split is available or another constraint prevents splitting.
+
+## **8. What your learners should remember**
+
+**Think of building a tree like designing a questionnaire.**
+
+- `max_depth`: How many levels of questions are allowed?
+- `min_samples_split`: How many people must be in a group before asking another question?
+- `min_samples_leaf`: How many people must remain in a final group?
+- `max_leaf_nodes`: How many final groups are allowed?
+- `ccp_alpha`: How aggressively should unnecessary branches be removed?
+
+Your presentation highlights `max_depth`, `min_samples_leaf`, and `ccp_alpha` as its main capacity controls. It also mentions `max_leaf_nodes` and `min_samples_split` as additional controls.&#x20;
+
+Trees, Ensembles & Model Explainability.pptx
+
+
+
+The bigger lesson is that **we control tree complexity to reduce overfitting**. We want a tree that learns useful patterns from training data but can also make good predictions on customers it has never seen before.

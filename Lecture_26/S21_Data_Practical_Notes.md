@@ -91,6 +91,36 @@ UCI describes `-1` as on-time payment, `1` through `8` as delays of the correspo
 | `8` | 19 | 1 | 3 |
 | `9` | 0 | 0 | 0 |
 
+### Reading the repayment status fields: a plain-language guide
+
+`PAY_0`, `PAY_2` and `PAY_3` record how each client was doing on repayments in each of three months. Each value is a status code.
+
+| Column | Month | Think of it as |
+| --- | --- | --- |
+| `PAY_0` | September 2005 | Most recent month |
+| `PAY_2` | August 2005 | One month before that |
+| `PAY_3` | July 2005 | Two months before that |
+
+There is no `PAY_1`. The suffixes are labels inherited from the source and don't count anything. Remember the order instead: `PAY_0` is the newest month and `PAY_3` is the oldest.
+
+| Code | Meaning |
+| --- | --- |
+| `-1` | Paid on time |
+| `1` to `8` | Payment delayed by that many months |
+| `-2`, `0` | Undefined in UCI's legend. Both codes are common, but leave them as recorded rather than guessing what they mean. |
+
+As a rule of thumb, larger positive codes mean the client is further behind.
+
+**Example with three made-up clients**, with the months shown in time order (July → September). The CSV lists the columns newest first (`PAY_0, PAY_2, PAY_3`).
+
+| Client | `PAY_3` (Jul) | `PAY_2` (Aug) | `PAY_0` (Sep) | Reading |
+| --- | ---: | ---: | ---: | --- |
+| A | -1 | -1 | -1 | Paid on time every month. A clean record. |
+| B | -1 | 1 | 2 | On time in July, 1 month late in August, 2 months late in September. Falling further behind. |
+| C | 2 | 2 | -1 | 2 months late in July and August, then on time in September. Caught up. |
+
+The model predicts whether a client defaults in the following month (`DefaultNextMonth = 1`). A pattern of growing delays like client B's is the kind of signal a tree model can learn to associate with recorded default, which is why the most recent status, `PAY_0`, often ranks highly in importance. The adjacent months overlap strongly, though: a client late in August is often late in September too. Shuffling only one of these columns in permutation importance can therefore understate its contribution, because the other months still carry similar information.
+
 ### Source IDs and repeated inputs
 
 The workbook IDs are complete and unique, with 30,000 integers from 1 through 30,000 in order. The CSV preserves them. A repeated ID in another extract would warrant investigation before removing any records because its relationship to a source observation or person would need verification.
