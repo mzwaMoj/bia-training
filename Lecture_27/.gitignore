@@ -1,0 +1,19 @@
+# environment variables
+.env
+
+# Python cache files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# virtual environment
+venv/
+.venv/
+
+# exclude solution file
+S22_Trainer_Guide.md
+S22_Model_Selection_KNN_Clustering.pptx
