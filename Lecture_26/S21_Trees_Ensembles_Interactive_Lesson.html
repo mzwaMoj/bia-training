@@ -1566,7 +1566,7 @@ print(np.isclose(by_hand, forest.predict_proba(row)[0, 1]))   # True</code></pre
   </div>
 
   <div class="lab">
-    <div class="lab-head"><span class="lab-tag">🧪 Lab 9</span><h3>Watch boosting fit, one stump at a time</h3><p>A toy regression so the corrections are visible. Each new stump (one-split tree) is fitted to the current residuals and added × learning rate.</p></div>
+    <div class="lab-head"><span class="lab-tag">🧪 Lab 9</span><h3>Watch boosting fit, one stump at a time</h3><p>A toy regression so the corrections are visible. Each new stump (one-split tree) is fitted to the current residuals and added × learning rate. Move the learning rate at any time: the same number of trees is refitted with the new rate.</p></div>
     <div class="lab-body">
       <div class="controls">
         <label class="ctl"><div class="lbl">Learning rate <output for="gbL"></output></div><input type="range" id="gbL" min="0.05" max="1" step="0.05" value="0.3"></label>
@@ -1577,6 +1577,9 @@ print(np.isclose(by_hand, forest.predict_proba(row)[0, 1]))   # True</code></pre
       <div class="viz">
         <svg class="chart" id="gbSvg" aria-label="Boosting fit"></svg>
         <div class="legend"><span><i class="sw" style="background:var(--muted)"></i>Data</span><span><i class="sw" style="background:var(--accent)"></i>Current model</span><span><i class="sw" style="background:var(--c2)"></i>Latest correction (scaled)</span></div>
+        <div class="chart-title" style="margin-top:10px">Remaining error after each tree</div>
+        <svg class="chart" id="gbErr" aria-label="Remaining error by number of trees for different learning rates"></svg>
+        <div class="legend"><span><i class="sw" style="background:var(--accent)"></i>Your learning rate</span><span><i class="sw" style="background:var(--c3)"></i>0.10 (slow, careful)</span><span><i class="sw" style="background:var(--c2)"></i>1.00 (no shrinking)</span></div>
         <div class="stats" id="gbStats"></div>
         <div class="interp" id="gbInterp"></div>
       </div>
@@ -2040,7 +2043,7 @@ const CHAL={
   t5b:[{id:'c5c',xp:20,t:'Reproduce the slide: 0.20, 0.65, 0.90 → 0.583.'},{id:'c5d',xp:30,t:'Make the forest flag the customer while two of the three trees are below the cut-off.'}],
   t5c:[{id:'c5e',xp:20,t:'Grow the forest to 60 trees.'},{id:'c5f',xp:40,t:'Set n_estimators to the size with the best validation accuracy.'}],
   t6a:[{id:'c6a',xp:20,t:'Reproduce the slide: raw score 0.30 → p = 0.574.'},{id:'c6b',xp:30,t:'Make tree 2 pull the probability back below 0.50 after tree 1 pushed it above.'},{id:'c6c',xp:30,t:'With learning rate 1.0, push p above 0.75.'}],
-  t6b:[{id:'c6d',xp:20,t:'Add 20 or more trees.'},{id:'c6e',xp:30,t:'Cut the remaining error below 25% of where it started.'},{id:'c6f',xp:40,t:'Get below 25% using a learning rate of 0.10 or less the whole way.'}],
+  t6b:[{id:'c6d',xp:20,t:'Add 20 or more trees.'},{id:'c6e',xp:30,t:'Cut the remaining error below 25% of where it started.'},{id:'c6f',xp:40,t:'Get below 25% with a learning rate of 0.10 or less.'}],
   t7a:[{id:'c7a',xp:20,t:'Open the permutation view.'},{id:'c7b',xp:30,t:'Click the feature whose rank falls the most from MDI to permutation.'}],
   t7b:[{id:'c7c',xp:20,t:'Shuffle PAY_0 and see the biggest drop.'},{id:'c7d',xp:30,t:'Shuffle a column the tree never asks about: the drop is exactly 0.'},{id:'c7e',xp:30,t:'Shuffle all eight columns at least once.'}],
   t8a:[{id:'c8a',xp:20,t:'Reproduce the slide: 0.20 + 0.18 − 0.05 + 0.07 = 0.40.'},{id:'c8b',xp:30,t:'Make the output equal the reference with every contribution non-zero.'},{id:'c8c',xp:20,t:'Push the output above 0.60.'}],
@@ -2690,25 +2693,41 @@ const gb={xs:[],ys:[],F0:0,st:[],mse0:1,allLow:true};
 (function(){const r=rng(7);for(let i=0;i<40;i++){const x=i*10/39;gb.xs.push(x);gb.ys.push(Math.sin(x)+.3*x+.28*gauss(r));}
   gb.F0=gb.ys.reduce((a,b)=>a+b,0)/40;gb.mse0=gb.ys.reduce((a,y)=>a+(y-gb.F0)**2,0)/40;})();
 const gbF=x=>gb.st.reduce((a,s)=>a+s.lr*(x<=s.t?s.l:s.r),gb.F0);
-function gbAdd(k){for(let j=0;j<k;j++){const res=gb.xs.map((x,i)=>gb.ys[i]-gbF(x));let best=null;
-  for(let s=0;s<39;s++){const L=res.slice(0,s+1),R=res.slice(s+1),ml=L.reduce((a,b)=>a+b,0)/L.length,mr=R.reduce((a,b)=>a+b,0)/R.length;
-    const e=L.reduce((a,v)=>a+(v-ml)**2,0)+R.reduce((a,v)=>a+(v-mr)**2,0);if(!best||e<best.e)best={e,t:(gb.xs[s]+gb.xs[s+1])/2,l:ml,r:mr};}
-  const lr=val('gbL');if(lr>.1+1e-9)gb.allLow=false;gb.st.push({t:best.t,l:best.l,r:best.r,lr});}gbDraw();}
+/* fit n stumps in sequence with one learning rate; returns stumps and remaining-error share after each */
+function gbFit(n,lr){const st=[],rel=[1],F=gb.ys.map(()=>gb.F0);
+  for(let j=0;j<n;j++){const res=gb.ys.map((y,i)=>y-F[i]);let best=null;
+    for(let s=0;s<39;s++){const L=res.slice(0,s+1),R=res.slice(s+1),ml=L.reduce((a,b)=>a+b,0)/L.length,mr=R.reduce((a,b)=>a+b,0)/R.length;
+      const e=L.reduce((a,v)=>a+(v-ml)**2,0)+R.reduce((a,v)=>a+(v-mr)**2,0);if(!best||e<best.e)best={e,t:(gb.xs[s]+gb.xs[s+1])/2,l:ml,r:mr};}
+    st.push({t:best.t,l:best.l,r:best.r,lr});gb.xs.forEach((x,i)=>F[i]+=lr*(x<=best.t?best.l:best.r));
+    rel.push(gb.ys.reduce((a,y,i)=>a+(y-F[i])**2,0)/40/gb.mse0);}
+  return {st,rel};}
+gb.n=0;
+function gbAdd(k){gb.n+=k;gbDraw();}
 function gbDraw(){
+  const lr=val('gbL'),n=gb.n,M=Math.max(30,n);gb.st=gbFit(n,lr).st;
   const P=plot($('#gbSvg'),{w:560,h:300,x:[0,10],y:[-1.5,4.5],xl:'x',yl:'y'});
   gb.xs.forEach((x,i)=>el('circle',{cx:P.X(x),cy:P.Y(gb.ys[i]),r:3.5,fill:'var(--muted)'},P.g));
   let d='';for(let k=0;k<=400;k++){const x=k/40;d+=(k?'L':'M')+P.X(x)+' '+P.Y(gbF(x));}
   el('path',{d,fill:'none',stroke:'var(--accent)','stroke-width':2.5},P.g);
   const s=gb.st[gb.st.length-1];
   if(s){let c='';for(let k=0;k<=400;k++){const x=k/40;c+=(k?'L':'M')+P.X(x)+' '+P.Y(s.lr*(x<=s.t?s.l:s.r));}el('path',{d:c,fill:'none',stroke:'var(--c2)','stroke-width':2,'stroke-dasharray':'5 3'},P.g);}
-  const mse=gb.xs.reduce((a,x,i)=>a+(gb.ys[i]-gbF(x))**2,0)/40,rel=mse/gb.mse0;
+  /* error curves: your rate vs the two reference rates */
+  const cur=gbFit(M,lr).rel,lo=gbFit(M,.1).rel,hi=gbFit(M,1).rel;
+  const E=plot($('#gbErr'),{w:560,h:200,x:[0,M],y:[0,1],yt:[0,.25,.5,.75,1],yf:v=>Math.round(v*100)+'%',xl:'number of trees',pad:{l:44,b:36}});
+  const line=(arr,col,w,dash)=>el('path',{d:arr.map((v,i)=>(i?'L':'M')+E.X(i)+' '+E.Y(v)).join(''),fill:'none',stroke:col,'stroke-width':w,'stroke-dasharray':dash||'none',opacity:dash?.8:1},E.g);
+  line(lo,'var(--c3)',1.6,'5 4');line(hi,'var(--c2)',1.6,'5 4');line(cur,'var(--accent)',3);
+  el('line',{x1:E.X(.25*0),x2:E.X(M),y1:E.Y(.25),y2:E.Y(.25),style:'stroke:var(--muted);stroke-dasharray:2 4;opacity:.6'},E.g);
+  el('line',{x1:E.X(n),x2:E.X(n),y1:E.p.t,y2:E.H-E.p.b,style:'stroke:var(--accent);stroke-dasharray:4 3'},E.g);
+  el('circle',{cx:E.X(n),cy:E.Y(cur[n]),r:6,fill:'var(--accent)',stroke:'var(--surface)','stroke-width':2},E.g);
+  const rel=cur[n],mse=rel*gb.mse0,need=cur.findIndex(v=>v<.25);
   $('#gbBar').style.width=Math.max(1,rel*100)+'%';
-  $('#gbStats').innerHTML=`<div class="stat"><small>Trees</small><b>${gb.st.length}</b></div><div class="stat"><small>Mean sq. error</small><b>${f3(mse)}</b></div><div class="stat"><small>Remaining</small><b>${pct(rel,0)}</b></div>`;
-  $('#gbInterp').innerHTML=!gb.st.length?`Start: the model is a flat line at the mean. Every point's residual is its gap to that line. Press <b>+1 tree</b>.`:
-    `Stump ${gb.st.length} split at x = ${f2(s.t)} and nudged the curve by ${f2(s.lr*s.l)} / ${f2(s.lr*s.r)}. Each stump only fixes what's left over.`+(rel<.12?' The error has nearly hit the noise floor; more trees would start fitting noise.':'');
-  if(gb.st.length>=20)complete('c6d');if(rel<.25){complete('c6e');if(gb.allLow)complete('c6f');}
+  $('#gbStats').innerHTML=`<div class="stat"><small>Trees</small><b>${n}</b></div><div class="stat"><small>Learning rate</small><b>${lr.toFixed(2)}</b></div><div class="stat"><small>Mean sq. error</small><b>${f3(mse)}</b></div><div class="stat"><small>Remaining</small><b>${pct(rel,0)}</b></div><div class="stat"><small>Trees to reach 25%</small><b>${need>=0?need:'> '+M}</b></div>`;
+  const lrTxt=`Learning rate ${lr.toFixed(2)}: each stump's correction is shrunk to ${Math.round(lr*100)}% of its full size before it's added. `+(lr<=.15?'Small steps, so you need many trees, but each one only nudges the curve.':lr>=.8?'Big steps, so the curve jumps to the data quickly and starts chasing noise sooner.':'A middle-sized step.');
+  $('#gbInterp').innerHTML=!n?`Start: the model is a flat line at the mean. Every point's residual is its gap to that line. Press <b>+1 tree</b>. ${lrTxt}`:
+    `Stump ${n} split at x = ${f2(s.t)} and nudged the curve by ${f2(s.lr*s.l)} / ${f2(s.lr*s.r)}. ${lrTxt}`+(rel<.12?' The error has nearly hit the noise floor; more trees would start fitting noise.':'');
+  if(n>=20)complete('c6d');if(rel<.25){complete('c6e');if(lr<=.1+1e-9)complete('c6f');}
 }
-function initGb(){bind(['gbL'],()=>{},v=>v.toFixed(2));$('#gb1').onclick=()=>gbAdd(1);$('#gb10').onclick=()=>gbAdd(10);$('#gbR').onclick=()=>{gb.st=[];gb.allLow=true;gbDraw();};gbDraw();}
+function initGb(){bind(['gbL'],gbDraw,v=>v.toFixed(2));$('#gb1').onclick=()=>gbAdd(1);$('#gb10').onclick=()=>gbAdd(10);$('#gbR').onclick=()=>{gb.n=0;gbDraw();};gbDraw();}
 
 /* ================================================================
    Topic 4 real bars, Topic 9 comparison chart
