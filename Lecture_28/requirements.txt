@@ -6,3 +6,5 @@ statsmodels
 scikit-learn
 pmdarima
 mlflow
+ipython
+ipykernel
