@@ -15,6 +15,5 @@ venv/
 .venv/
 
 # exclude solution file
-Trees, Ensembles & Model Explainability.pptx
-S21_Trees_Ensembles_Solution.ipynb
-S21_Trainer_Guide.md
+21_TIME SERIES MODELING WITH ARIMA AND SARIMA.pptx
+training-content.md
